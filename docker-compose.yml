@@ -1,0 +1,44 @@
+# Runs on mele01: http://mele01:8081. See "Run in Docker" in README.md.
+name: cooking-assistant
+
+services:
+  app:
+    build: .
+    image: cooking-assistant
+    restart: unless-stopped
+    # Closing stops the oven first, and reducing the steam alone may take 10 minutes.
+    # Docker's default would kill the server after 10 seconds, with the oven still heating.
+    stop_grace_period: 15m
+    ports:
+      - "8081:8081"
+    env_file: .env
+    environment:
+      COOKING_HOST: 0.0.0.0 # inside the container; "ports" decides who can reach it
+      COOKING_PORT: 8081
+      # Names and addresses the browser may use for this server
+      COOKING_ALLOWED_HOSTS: mele01,mele-miami,10.1.1.132,localhost,127.0.0.1
+    volumes: &volumes
+      - ./config:/app/config:ro
+      # Miele tokens, and the note about a started program: must survive a restart
+      - type: bind
+        source: ./server/.data
+        target: /app/server/.data
+        bind:
+          create_host_path: false # Docker would create it as root, and the server could not write
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8081/api/status', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  # Only for: docker compose run --rm login
+  login:
+    image: cooking-assistant
+    profiles: [login]
+    network_mode: host # Miele's answer arrives on localhost:8000
+    env_file: .env
+    volumes: *volumes
+    command: ["python", "server/miele_api.py", "login"]

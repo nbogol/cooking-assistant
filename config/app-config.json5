@@ -3,6 +3,7 @@
 // Every key is required; a missing, unknown or invalid one stops the server at startup.
 {
   server: {
+    // In Docker, docker-compose.yml replaces host, port and allowed_hosts.
     // There is no login: anyone who can reach this address can control the oven.
     host: "127.0.0.1",
     port: 8200,

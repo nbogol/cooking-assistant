@@ -1,0 +1,11 @@
+# Secrets and tokens must never end up in the image
+.env
+server/.data
+
+.git
+.idea
+docs
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache

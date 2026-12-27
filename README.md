@@ -55,10 +55,30 @@ If a stop cannot be confirmed, for example without internet, the server tries ag
 To work on the page, run `npm --prefix web run dev` next to the server and open http://localhost:5200. In PyCharm, the run
 configuration "Server + Vite + Web" does all of this.
 
+## Run in Docker (mele01, port 8081)
+
+In a copy of this project on mele01 that has `.env` and `server/.data/miele_tokens.json`:
+
+```bash
+docker compose up -d --build          # then open http://mele01:8081
+docker compose logs -f
+docker compose down                   # stops the oven first; may take minutes, let it finish
+```
+
+- **There is no login: anyone on the network who can reach port 8081 can control the oven.** Do not forward it to the internet.
+- The page only opens under the names in `COOKING_ALLOWED_HOSTS` in `docker-compose.yml`.
+- Run only one server at a time: here or on mele01, not both. They do not know about each other's programs.
+- Do not reboot mele01 while cooking: the system may not wait until the oven has stopped. The container starts again
+  after a reboot and then stops what it had left cooking.
+- After a change in `config/`: `docker compose restart app`. After a change in the code: `docker compose up -d --build`.
+
+To link the Miele account on mele01 instead of copying the tokens, connect with `ssh -L 8000:127.0.0.1:8000 mele01`, then run
+`mkdir -p server/.data && docker compose build && docker compose run --rm login` and open the link on your own computer.
+
 ## Settings
 
 All settings and timeouts are in `config/app-config.json5`. Restart the server after a change. The page has no login, so
-the server listens on this computer only.
+the server listens on this computer only (in Docker: on the network).
 
 ## Log
 

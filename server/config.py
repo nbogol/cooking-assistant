@@ -1,5 +1,6 @@
 """Loads config/app-config.json5. A mistake in it stops the server at startup, not while cooking."""
 
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -94,7 +95,16 @@ class Settings(Section):
 
 
 def load(path: Path = CONFIG_FILE) -> Settings:
-    return Settings.model_validate(json5.loads(path.read_text(encoding="utf-8")))
+    values = json5.loads(path.read_text(encoding="utf-8"))
+    # A container needs another address than this computer; docker-compose.yml sets these.
+    server = values.get("server", {})
+    if host := os.environ.get("COOKING_HOST"):
+        server["host"] = host
+    if port := os.environ.get("COOKING_PORT"):
+        server["port"] = port
+    if names := os.environ.get("COOKING_ALLOWED_HOSTS"):
+        server["allowed_hosts"] = [name.strip() for name in names.split(",")]
+    return Settings.model_validate(values)
 
 
 settings = load()
