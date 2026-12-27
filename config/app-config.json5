@@ -1,0 +1,68 @@
+// All settings and timeouts of the cooking assistant. Restart the server after a change.
+// Secrets do not belong here: MIELE_CLIENT_ID and MIELE_CLIENT_SECRET stay in .env.
+// Every key is required; a missing, unknown or invalid one stops the server at startup.
+{
+  server: {
+    // There is no login: anyone who can reach this address can control the oven.
+    host: "127.0.0.1",
+    port: 8200,
+    allowed_hosts: ["localhost", "127.0.0.1"], // names the browser may use for this server
+    log_level: "INFO", // "DEBUG" adds Miele's full answers and the page's status requests
+    oven_read_cache_seconds: 3, // open pages share one reading for this long
+    oven_read_wait_seconds: 2, // then answer the page with the last known state
+    connection_close_seconds: 3, // on shutdown, before the oven is stopped
+  },
+
+  miele: {
+    api_url: "https://api.mcs3.miele.com/v1",
+    request_timeout_seconds: 20,
+    token_refresh_margin_seconds: 60, // renew the access token this long before it expires
+    device_type: 31, // Miele's number for a combi-steam oven
+    login_provider: "legacy", // which of login_providers to use; "legacy" worked on 2026-12-25
+    login_wait_minutes: 30,
+    // Only used while logging in. It must match what Miele accepts, so it does not follow server.port.
+    login_redirect_uri: "http://localhost:8000/api/miele/callback",
+    login_providers: {
+      legacy: {
+        auth_url: "https://api.mcs3.miele.com/thirdparty/login",
+        token_url: "https://api.mcs3.miele.com/thirdparty/token",
+        scope: null,
+      },
+      new: {
+        auth_url: "https://auth.domestic.miele-iot.com/partner/realms/mcs/protocol/openid-connect/auth",
+        token_url: "https://auth.domestic.miele-iot.com/partner/realms/mcs/protocol/openid-connect/token",
+        scope: "openid mcs_thirdparty_read mcs_thirdparty_write",
+      },
+    },
+  },
+
+  // How the oven is controlled. The reasons are in docs/oven-behavior.md.
+  oven: {
+    poll_seconds: 10, // between readings while a step runs
+    confirm_poll_seconds: 3, // between readings while waiting for a stop or shut off
+    load_limit_seconds: 10, // for a program to appear after it was sent
+    start_limit_seconds: 60, // for a loaded program to start; waiting for you does not count
+    preheat_limit_seconds: 1200, // to reach the temperature, also when cooling down to it
+    stop_limit_seconds: 15, // for one STOP to be confirmed; it is sent up to 3 times
+    steam_reduction_limit_seconds: 600,
+    shut_off_limit_seconds: 30,
+    lost_contact_seconds: 30, // without a reading before the alarm
+    unsafe_retry_seconds: 30, // between new attempts after a stop was not confirmed
+    user_wait_seconds: 900, // for you to respond at the oven before it is shut off
+  },
+
+  run: {
+    max_steps: 20,
+    ready_limit_seconds: 60, // between steps, for the oven to accept the next one
+    ready_poll_seconds: 3,
+    history_events: 50, // messages kept for the page
+  },
+
+  web: {
+    refresh_seconds: 3,
+    page_lost_seconds: 10, // without any enabled page before the oven is stopped; a reload takes less
+    auto_disable_seconds: 180, // the page stops asking Miele after the oven was idle or silent this long
+    dev_port: 5200, // only for "npm run dev"; also in the PyCharm configuration "Web - Vite on localhost:5200"
+    new_step: { program_id: 36, celsius: 80, minutes: 20 }, // what [Add step] starts with
+  },
+}

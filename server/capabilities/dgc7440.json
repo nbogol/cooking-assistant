@@ -1,0 +1,11 @@
+{
+  "programs": [
+    {"program_id": 36, "name": "Convection Bake", "oven_name": null, "min_c": 30, "max_c": 230, "step_c": 5, "max_minutes": 720, "needs_user_at_oven": false, "needs_water": false},
+    {"program_id": 24, "name": "Conventional heat", "oven_name": "SURROUND", "min_c": 30, "max_c": 230, "step_c": 5, "max_minutes": 720, "needs_user_at_oven": false, "needs_water": false},
+    {"program_id": 8, "name": "Steam cooking", "oven_name": "Steam-cooking", "min_c": 40, "max_c": 100, "step_c": 5, "max_minutes": 600, "needs_user_at_oven": false, "needs_water": true},
+    {"program_id": 25, "name": "Top heat", "oven_name": "Browning", "min_c": 100, "max_c": 230, "step_c": 5, "max_minutes": 720, "needs_user_at_oven": false, "needs_water": false},
+    {"program_id": 29, "name": "Fan grill", "oven_name": "Convection Broil", "min_c": 50, "max_c": 230, "step_c": 5, "max_minutes": 360, "needs_user_at_oven": false, "needs_water": false},
+    {"program_id": 72, "name": "Sous-vide", "oven_name": null, "min_c": 45, "max_c": 90, "step_c": 1, "max_minutes": 600, "needs_user_at_oven": true, "needs_water": true}
+  ],
+  "fail_to_start": [10, 11]
+}

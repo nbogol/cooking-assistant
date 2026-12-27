@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local tokens and database
+server/.data/
+
+# Web page packages (web/dist is covered by dist/)
+node_modules/
