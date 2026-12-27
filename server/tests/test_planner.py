@@ -206,3 +206,26 @@ def test_the_text_is_not_logged(ask, caplog):
 def test_the_prompt_lists_every_program():
     for program in planner_module.PROGRAMS.values():
         assert f"- {program['program_id']}: {program['name']}" in SYSTEM
+
+
+def test_cooking_times_are_read_for_every_question(ask, tmp_path, monkeypatch):
+    times = tmp_path / "times.md"
+    monkeypatch.setattr(planner_module, "TIMES_FILE", times)
+    claude = FakeClaude(*[reply(GOOD)] * 3)
+    times.write_text("- Broccoli {florets} 1–4", encoding="utf-8")
+    ask(claude)
+    times.write_text("- Broccoli 9", encoding="utf-8")
+    ask(claude)
+    times.unlink()
+    assert ask(claude).status_code == 200  # it still plans, from what Claude knows
+    first, second, third = (call["system"] for call in claude.calls)
+    assert first.startswith(SYSTEM) and "- Broccoli {florets} 1–4" in first
+    assert "- Broccoli 9" in second and "florets" not in second
+    assert third == SYSTEM
+
+
+def test_the_shipped_cooking_times_are_sent(ask):
+    claude = FakeClaude(reply(GOOD))
+    ask(claude)
+    system = claude.calls[0]["system"]
+    assert "## My own notes" in system and "Beef sirloin 2.5 cm: 56 °C 120" in system

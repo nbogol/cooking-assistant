@@ -12,7 +12,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from config import secret, settings
+from config import ROOT, secret, settings
 from oven_control import PROGRAMS, OvenControl
 
 log = logging.getLogger(__name__)
@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 CONFIG = settings.planner
 KEY_NAME = "ANTHROPIC_API_KEY"
 NO_KEY = f"{KEY_NAME} is missing from .env. Add it and restart the server."
+TIMES_FILE = ROOT / "config" / "cooking-times.md"
 MAX_TOKENS = 16000  # includes Claude's thinking
 SOUS_VIDE = 72
 FoodFrom = Literal["frozen", "fridge", "room"]
@@ -151,6 +152,30 @@ Write in the language of the user's latest message. Use the temperature unit nam
 brackets. In the steps, always use °C."""
 
 
+TIMES = """
+
+Below is a file with cooking times: the user's own notes, and the charts from the manual of this oven.
+- If the food is in it, start from that program, temperature and time. Do not use another time from memory.
+- Adjust only for a reason: other thickness, frozen food, or what the user asked for, such as softer or crispier.
+- The user's own notes win over the charts.
+- Safety wins over both. The charts list some fish and meat below the safe core temperature.
+- If the food is not in it, use what you know. For a similar shape, time grows with weight to the power 2/3: twice the \
+weight needs about 1.6 times as long.
+
+<cooking_times>
+{}
+</cooking_times>"""
+
+
+def _system() -> str:
+    """Reads the file for every question, so that the user's notes count at once."""
+    try:
+        return SYSTEM + TIMES.format(TIMES_FILE.read_text(encoding="utf-8", errors="replace").strip())
+    except OSError as error:
+        log.warning("Claude gets no cooking times: %s", error)
+        return SYSTEM
+
+
 def _problem(plan: Plan) -> str | None:
     """Why this plan cannot be used, in words for Claude."""
     if plan.question:
@@ -244,11 +269,12 @@ class Planner:
             log.info("Claude: finished after %.1f s", time.monotonic() - started)
 
     async def _ask(self, messages: list) -> Plan:
+        system = _system()
         for _ in range(ATTEMPTS):
             reply = await self._client.beta.messages.create(
                 model=CONFIG.model,
                 max_tokens=MAX_TOKENS,
-                system=SYSTEM,
+                system=system,
                 messages=messages,
                 output_config={
                     "effort": CONFIG.effort,

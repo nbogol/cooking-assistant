@@ -66,6 +66,10 @@ AI can be wrong, so check meat, poultry and fish with a thermometer.
 The server checks every step against the oven's limits. Steps run without a pause, so when food must be taken out in between
 (always after Sous-vide), it plans the first part only; ask for the next part afterwards.
 
+Claude starts from the times in `config/cooking-times.md`: the charts from the oven's manual, and **your own notes** at the top.
+Add a line there after cooking ("potato wedges, 1 kg: 35 minutes, not 40"); it counts from the next question on. The manual
+has no times for roasting and baking, so those still come from what Claude knows, until you add a note.
+
 It needs an API key from https://platform.claude.com (paid by use, separate from a claude.ai plan) in `.env`:
 
 ```
