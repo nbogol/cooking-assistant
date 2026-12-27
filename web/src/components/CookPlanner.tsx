@@ -103,7 +103,7 @@ export function CookPlanner({ form, steps, busy, onBusy, onSteps, history, onHis
             onChange={(event) => setText(event.target.value)}
           />
           <button disabled={busy || !request || Boolean(form.planner_missing)}>
-            {busy ? "Thinking…" : "Ask"}
+            {busy ? "Thinking…" : "Ask AI"}
           </button>
           {history.length > 0 && (
             <button type="button" className="again" disabled={busy} onClick={startOver}>
