@@ -10,7 +10,6 @@ import argparse
 import http.client
 import json
 import logging
-import os
 import re
 import secrets
 import sys
@@ -21,12 +20,11 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from config import ROOT, settings
+from config import ROOT, secret, settings
 
 log = logging.getLogger(__name__)
 
 CONFIG = settings.miele
-ENV_FILE = ROOT / ".env"
 TOKEN_FILE = ROOT / "server" / ".data" / "miele_tokens.json"
 NO_VALUE = -32768
 
@@ -44,16 +42,10 @@ class NotLinked(ConnectionError):
 
 
 def _credentials() -> dict[str, str]:
-    values = {}
-    if ENV_FILE.exists():
-        for line in ENV_FILE.read_text().splitlines():
-            key, sep, value = line.partition("=")
-            if sep and not key.lstrip().startswith("#"):
-                values[key.strip()] = value.strip().strip("'\"")
     found = {}
     for field in ("client_id", "client_secret"):
         name = f"MIELE_{field.upper()}"
-        found[field] = os.environ.get(name) or values.get(name, "")
+        found[field] = secret(name)
         if not found[field]:
             raise NotLinked(f"{name} is missing from .env")
     return found

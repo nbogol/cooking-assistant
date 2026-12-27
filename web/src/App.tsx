@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type FormSettings, type Status } from "./api";
+import { api, type Exchange, type FormSettings, type Status, type StepValues } from "./api";
+import { CookPlanner } from "./components/CookPlanner";
 import { OptionsPanel } from "./components/OptionsPanel";
 import { OvenState } from "./components/OvenState";
 import { RunProgress } from "./components/RunProgress";
@@ -13,6 +14,9 @@ const NO_SERVER =
 
 const MODEL_KEY = "oven-model";
 const UNIT_KEY = "temperature-unit";
+
+const values = (steps: DraftStep[]): StepValues[] =>
+  steps.map(({ program_id, celsius, minutes }) => ({ program_id, celsius, minutes }));
 
 /** The model as Miele sent it. Kept in the browser, so it also shows before Enable is pressed. */
 function useModel(status: Status | null): string | null {
@@ -32,6 +36,8 @@ export function App() {
   const [steps, setSteps] = useState<DraftStep[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [conversation, setConversation] = useState<Exchange[]>([]);
   const [showOptions, setShowOptions] = useState(false);
   // Kept in this page only: closing it ends the polling, and a new page starts disabled.
   const [enabled, setEnabled] = useState(false);
@@ -153,10 +159,12 @@ export function App() {
       const program = form?.programs.find((p) => p.program_id === step.program_id);
       return program && step.minutes >= 1 && step.minutes <= program.max_minutes;
     });
-  const canStart = polling && Boolean(status?.can_start) && valid && !offline && !sending;
+  const canStart = polling && Boolean(status?.can_start) && valid && !offline && !sending && !planning;
   const canStop = Boolean(status?.can_stop) && !offline && !sending;
   const hint = active
     ? null
+    : planning
+      ? "Wait for the answer: it may change the steps."
     : !polling
       ? "Press Enable to connect to the oven first."
       : valid
@@ -213,12 +221,25 @@ export function App() {
         )}
 
         {!active && form && (
-          <StepsEditor
-            form={form}
-            steps={steps}
-            onChange={setSteps}
-            onAdd={() => setSteps([...steps, { ...form.new_step, key: nextKey.current++ }])}
-          />
+          <>
+            <CookPlanner
+              form={form}
+              steps={values(steps)}
+              busy={planning}
+              onBusy={setPlanning}
+              onSteps={(next) => setSteps(next.map((s) => ({ ...s, key: nextKey.current++ })))}
+              history={conversation}
+              onHistory={setConversation}
+            />
+            <fieldset className="editor" disabled={planning}>
+              <StepsEditor
+                form={form}
+                steps={steps}
+                onChange={setSteps}
+                onAdd={() => setSteps([...steps, { ...form.new_step, key: nextKey.current++ }])}
+              />
+            </fieldset>
+          </>
         )}
 
         {problem && (
@@ -231,17 +252,7 @@ export function App() {
           <button
             className="start"
             disabled={!canStart}
-            onClick={() =>
-              send(() =>
-                api.run(
-                  steps.map(({ program_id, celsius, minutes }) => ({
-                    program_id,
-                    celsius,
-                    minutes,
-                  })),
-                ),
-              )
-            }
+            onClick={() => send(() => api.run(values(steps)))}
           >
             Start
           </button>

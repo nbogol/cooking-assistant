@@ -2,13 +2,14 @@
 
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import json5
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_FILE = ROOT / "config" / "app-config.json5"
+ENV_FILE = ROOT / ".env"
 
 Seconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 Count = Annotated[int, Field(gt=0)]
@@ -86,12 +87,33 @@ class Web(Section):
     new_step: NewStep
 
 
+class Planner(Section):
+    model: str
+    effort: Literal["low", "medium", "high", "xhigh", "max"]
+    request_timeout_seconds: Seconds
+    max_question_chars: Count
+    max_exchanges: Count
+
+
 class Settings(Section):
     server: Server
     miele: Miele
     oven: Oven
     run: Run
     web: Web
+    planner: Planner
+
+
+def secret(name: str) -> str:
+    """From the environment or .env; empty if it is in neither."""
+    if value := os.environ.get(name):
+        return value
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == name:
+                return value.strip().strip("'\"")
+    return ""
 
 
 def load(path: Path = CONFIG_FILE) -> Settings:

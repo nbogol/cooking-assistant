@@ -23,6 +23,22 @@ export interface FormSettings {
   auto_disable_seconds: number;
   new_step: StepValues;
   preheat_limit_minutes: number;
+  planner_missing: string | null; // why "What do you want to cook?" is switched off
+  max_question_chars: number;
+}
+
+export type FoodFrom = "frozen" | "fridge" | "room";
+
+export interface Plan {
+  question: string | null; // Claude needs to know something first
+  title: string;
+  todo: string[];
+  steps: StepValues[]; // empty: leave the form as it is
+}
+
+export interface Exchange {
+  request: string;
+  plan: Plan;
 }
 
 export interface Oven {
@@ -120,6 +136,18 @@ export const api = {
   clearRun: () => call("run", { method: "DELETE" }),
   disable: () => call("disable", { method: "POST", keepalive: true }),
   connect: () => new EventSource("/api/connected"),
+  plan: (body: {
+    request: string;
+    history: Exchange[];
+    steps: StepValues[];
+    unit: "F" | "C";
+    food_from: FoodFrom | null; // null: not chosen
+  }) =>
+    call<Plan>("plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   run: (steps: StepValues[]) =>
     call("run", {
       method: "POST",

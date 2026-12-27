@@ -17,6 +17,7 @@ from concurrent.futures import TimeoutError as NotYet
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
+from typing import Literal
 from urllib.parse import quote, urlsplit
 
 import uvicorn
@@ -29,6 +30,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from config import ROOT, settings
 from oven_control import FAIL_TO_START, PROGRAMS, READ_ERRORS, NotReady, OvenControl, OvenState
 from pages import Pages
+from planner import NO_KEY, Exchange, FoodFrom, Plan, PlanFailed, Planner, PlanStep
 from runner import NOT_READY, BadStep, Runner, Step
 
 log = logging.getLogger(__name__)
@@ -45,6 +47,15 @@ class StepRequest(BaseModel):
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     steps: list[StepRequest] = Field(min_length=1, max_length=settings.run.max_steps)
+
+
+class PlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request: str = Field(min_length=1, max_length=settings.planner.max_question_chars)
+    history: list[Exchange] = Field(max_length=100)
+    steps: list[PlanStep] = Field(max_length=settings.run.max_steps)
+    unit: Literal["F", "C"]
+    food_from: FoodFrom | None = None
 
 
 class Monitor:
@@ -89,8 +100,9 @@ class Monitor:
         self._pool.shutdown(wait=False)
 
 
-def create_app(runner: Runner | None = None) -> FastAPI:
+def create_app(runner: Runner | None = None, planner: Planner | None = None) -> FastAPI:
     runner = runner or Runner(OvenControl.connect)
+    planner = planner or Planner()
     monitor, pages = Monitor(runner), Pages(runner)
 
     @asynccontextmanager
@@ -217,8 +229,23 @@ def create_app(runner: Runner | None = None) -> FastAPI:
             "refresh_seconds": web.refresh_seconds,
             "auto_disable_seconds": web.auto_disable_seconds,
             "new_step": web.new_step.model_dump(),
+            "planner_missing": None if planner.available else NO_KEY,
+            "max_question_chars": settings.planner.max_question_chars,
             "preheat_limit_minutes": settings.oven.preheat_limit_seconds / 60,
         }
+
+    @app.post("/api/plan")
+    async def plan(request: PlanRequest) -> Plan:
+        """Asks Claude for steps. Nothing is sent to the oven."""
+        if planner.busy:  # one at a time; each answer costs money
+            raise NotReady("Another question is still being answered. Try again in a moment.")
+        try:
+            return await planner.plan(
+                request.request, request.history, request.steps, request.unit, request.food_from
+            )
+        except PlanFailed as error:
+            log.info("no plan: %s", error)
+            return JSONResponse({"detail": str(error)}, 502)
 
     @app.get("/api/options")
     def options():

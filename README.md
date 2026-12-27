@@ -9,6 +9,7 @@ React page (web/) --REST--> FastAPI (server/) --> Miele cloud --> oven
 What it can do:
 
 - Start a cooking mode (the supported modes), or several steps one after another.
+- Fill in the steps for you: type what you want to cook (see "What do you want to cook?").
 - Stop it. The oven's own timer is not set, so the server times each step, from when the oven is hot, and stops it.
 - Detect that the oven wants someone. Sous-vide is the only program seen waiting for a confirmation. The oven also signalled
   when it wanted water during a rinse. The server checks for both signs after every program, but Miele never says *what* the
@@ -54,6 +55,26 @@ If a stop cannot be confirmed, for example without internet, the server tries ag
 
 To work on the page, run `npm --prefix web run dev` next to the server and open http://localhost:5200. In PyCharm, the run
 configuration "Server + Vite + Web" does all of this.
+
+## What do you want to cook?
+
+Type a dish, with or without details. Claude answers with what to do and fills in the program steps, or asks one question first.
+Choose whether the food is frozen, from the fridge or at room temperature; if you do not, Claude asks when it matters.
+Refine the answer in the same field ("crispier", "it is 2 kg"); **Start over** clears the conversation and the program steps. **It never starts the oven:** check the steps, then press Start.
+AI can be wrong, so check meat, poultry and fish with a thermometer.
+
+The server checks every step against the oven's limits. Steps run without a pause, so when food must be taken out in between
+(always after Sous-vide), it plans the first part only; ask for the next part afterwards.
+
+It needs an API key from https://platform.claude.com (paid by use, separate from a claude.ai plan) in `.env`:
+
+```
+ANTHROPIC_API_KEY=...
+```
+
+Restart the server after adding it. Without a key, only this field is switched off. Set a spend limit in the Console: the
+page has no login, so anyone who can open it can use the field. What you type and the steps in the form go to Anthropic;
+nothing from Miele does. The model and other settings are under `planner` in `config/app-config.json5`.
 
 ## Run in Docker (mele01, port 8081)
 
