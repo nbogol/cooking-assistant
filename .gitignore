@@ -227,3 +227,4 @@ server/.data/
 
 # Web page packages (web/dist is covered by dist/)
 node_modules/
+/tmp/tmp.json
